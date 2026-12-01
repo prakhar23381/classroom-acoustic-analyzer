@@ -44,6 +44,14 @@ python app/server.py          # then open http://<laptop-IP>:8001 on any device 
 Rooms created in the app are stored in `recordings/<room>/` (git-ignored) and analysed with the
 same `analyze.py` code on every upload. Opening `app/index.html` directly works too, read-only.
 
+**Deploy (Render, free):** render.com → New → Blueprint → pick this repo. `render.yaml` and the
+`Dockerfile` do the rest; enter a passcode for `BACKBENCH_KEY` when asked (anyone can view, only
+people with the passcode can upload or delete). The free instance sleeps after 15 min idle and
+forgets uploaded rooms when it restarts, so download each room's CSV after measuring.
+
+The AIR Lecture Room audio is derived from the Aachen Impulse Response database (© RWTH Aachen
+University, MIT licence; Jeub, Schäfer, Vary, DSP 2009).
+
 ## Validate (synthetic room with known answers)
 
 ```

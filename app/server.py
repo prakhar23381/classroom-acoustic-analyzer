@@ -39,6 +39,8 @@ KINDS = ("noise", "speech", "clap")
 AUDIO_EXT = {"m4a", "mp4", "aac", "wav", "mp3", "caf", "ogg", "opus", "webm", "flac", "3gp", "amr", "mov"}
 MAX_UPLOAD = 60 * 1024 * 1024
 MAX_GRID = 40
+# optional shared passcode for anything that changes data (set BACKBENCH_KEY on a public host)
+KEY = os.environ.get("BACKBENCH_KEY", "")
 RID = re.compile(r"^[a-z0-9-]{1,48}$")
 SEAT = re.compile(r"^([A-Z]{1,2})([0-9]{1,2})$")
 locks = {}
@@ -244,7 +246,15 @@ class Handler(SimpleHTTPRequestHandler):
             return
         return super().do_GET()
 
+    def authorized(self):
+        if KEY and self.headers.get("X-Backbench-Key", "") != KEY:
+            self.fail("Passcode", 401)
+            return False
+        return True
+
     def do_POST(self):
+        if not self.authorized():
+            return
         p = self.parts()
         try:
             if p == ["api", "rooms"]:
@@ -263,6 +273,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.fail("not found", 404)
 
     def do_PUT(self):
+        if not self.authorized():
+            return
         p = self.parts()
         if len(p) == 6 and p[:2] == ["api", "rooms"] and p[3] == "seats" and p[5] in KINDS:
             try:
@@ -273,6 +285,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.fail("not found", 404)
 
     def do_DELETE(self):
+        if not self.authorized():
+            return
         p = self.parts()
         if len(p) == 3 and p[:2] == ["api", "rooms"] and RID.match(p[2]):
             if os.path.isdir(room_dir(p[2])):
@@ -455,7 +469,7 @@ def lan_ip():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--port", type=int, default=8001)
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8001)))
     a = ap.parse_args()
     os.makedirs(STORE, exist_ok=True)
     srv = ThreadingHTTPServer(("0.0.0.0", a.port), Handler)

@@ -106,13 +106,17 @@ function cover(room) {
 }
 
 /* ---------- server ---------- */
-async function api(method, path, body, isFile) {
-  const opt = { method, headers: {} };
+async function api(method, path, body, isFile, retry = true) {
+  const opt = { method, headers: { "X-Backbench-Key": localStorage.getItem("bb.key") || "" } };
   if (body !== undefined) {
     if (isFile) { opt.body = body; opt.headers["Content-Type"] = "application/octet-stream"; }
     else { opt.body = JSON.stringify(body); opt.headers["Content-Type"] = "application/json"; }
   }
   const res = await fetch(path, opt);
+  if (res.status === 401 && retry) {
+    const k = prompt("Passcode");
+    if (k) { localStorage.setItem("bb.key", k.trim()); return api(method, path, body, isFile, false); }
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "Something went wrong");
   return data;

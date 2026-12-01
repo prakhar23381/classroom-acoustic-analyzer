@@ -16,6 +16,9 @@ recordings/
 *.mp3
 # ...except the reference speech clip the app plays from the lectern
 !app/ref/speech.m4a
+# ...and the test-room playback clips, so the deployed demo can play them
+!app/audio/
+!app/audio/**/*.m4a
 
 # macOS
 .DS_Store
