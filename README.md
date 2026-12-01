@@ -30,6 +30,20 @@ python analyze.py recordings/LH-101 --out results/LH-101
 python analyze.py recordings/LH-101 --out results/LH-101 --cal-seat F2 --cal-dba 48   # optional calibration
 ```
 
+## App (Backbench)
+
+A web app in `app/` for measuring from a phone and exploring the results: seat map, seating
+recommendations, listen-at-any-seat playback, decay / distance / noise charts, Sabine model,
+before/after comparison and CSV export. Design system: [DESIGN.md](DESIGN.md).
+
+```
+python app/build_data.py      # once: builds the test rooms (app/data.js + app/audio/)
+python app/server.py          # then open http://<laptop-IP>:8001 on any device on the same Wi-Fi
+```
+
+Rooms created in the app are stored in `recordings/<room>/` (git-ignored) and analysed with the
+same `analyze.py` code on every upload. Opening `app/index.html` directly works too, read-only.
+
 ## Validate (synthetic room with known answers)
 
 ```
@@ -44,6 +58,33 @@ Validation results (true value → measured):
 - C50 → max error 0.45 / 0.28 / 0.19 dB (below the 1 dB JND of ISO 3382-1)
 - Run all three: `python validation/summarize.py` after generating `validation/synth_rt{0.5,0.9,1.4}` and `validation/results_rt*`
 - If the clap is too quiet, the tool refuses to report RT60 instead of guessing.
+
+## Validate on a real lecture room (AIR database)
+
+The synthetic rooms decay perfectly exponentially, so they cannot show real-room behaviour. For that we
+use measured impulse responses of a lecture room from the **Aachen Impulse Response (AIR) database v1.4**
+(RWTH Aachen; M. Jeub, M. Schäfer, P. Vary, "A Binaural Room Impulse Response Database for the Evaluation
+of Dereverberation Algorithms", DSP 2009). Download it (175 MB, from
+[openslr.org/20](https://openslr.org/20)) and unzip to `datasets/air/` (git-ignored; not redistributed).
+
+```bash
+python validation/make_air_room.py            # 6 seats at 2.25–10.2 m, real RIRs + synthetic fan noise
+python analyze.py validation/air_lecture --out validation/results_air
+```
+
+AIR stores every RIR at the same total energy, so relative levels are restored by scaling each RIR so its
+direct sound follows the inverse square law. References come from the clean RIR (T30, 1 kHz C50) and the
+known speech/noise signals (SNR).
+
+| Clap quality | RT60 (ref 0.88 s, T30) | C50 | SNR |
+|---|---|---|---|
+| Balloon-pop-like, 45–54 dB above noise → T30 | within +3.2 % | within 0.02 dB | within 0.3 dB |
+| Hand-clap-like, 21–30 dB above noise → EDT | −22 % to +7 % (room median −10 %) | within 1.6 dB | within 0.3 dB |
+
+What this means for the recordings: in a real room EDT is shorter than T30 (here 0.57–0.76 s vs 0.88 s),
+so a quiet clap makes the room look less reverberant than it is. Use a balloon pop with the fans off so
+the analyzer can use T30. Speech in this room drops only ~1.6 dB per doubling of distance: past the
+critical distance the reverberant field dominates.
 
 ---
 

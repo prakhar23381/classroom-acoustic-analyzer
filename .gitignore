@@ -14,6 +14,11 @@ recordings/
 *.m4a
 *.wav
 *.mp3
+# ...except the reference speech clip the app plays from the lectern
+!app/ref/speech.m4a
 
 # macOS
 .DS_Store
+
+# Downloaded third-party datasets (re-download: see README, "Validate on a real lecture room")
+datasets/

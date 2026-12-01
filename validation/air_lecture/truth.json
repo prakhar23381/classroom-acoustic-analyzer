@@ -1,0 +1,44 @@
+{
+ "A1": {
+  "distance_m": 2.25,
+  "rt60": 0.877,
+  "rt60_method": "T30 of clean RIR",
+  "c50_db": 7.11,
+  "snr_db": 23.78
+ },
+ "B1": {
+  "distance_m": 4.0,
+  "rt60": 0.887,
+  "rt60_method": "T30 of clean RIR",
+  "c50_db": 3.53,
+  "snr_db": 23.19
+ },
+ "C1": {
+  "distance_m": 5.56,
+  "rt60": 0.879,
+  "rt60_method": "T30 of clean RIR",
+  "c50_db": 4.21,
+  "snr_db": 22.21
+ },
+ "D1": {
+  "distance_m": 7.1,
+  "rt60": 0.875,
+  "rt60_method": "T30 of clean RIR",
+  "c50_db": 4.59,
+  "snr_db": 21.0
+ },
+ "E1": {
+  "distance_m": 8.68,
+  "rt60": 0.884,
+  "rt60_method": "T30 of clean RIR",
+  "c50_db": 4.48,
+  "snr_db": 21.41
+ },
+ "F1": {
+  "distance_m": 10.2,
+  "rt60": 0.882,
+  "rt60_method": "T30 of clean RIR",
+  "c50_db": 2.49,
+  "snr_db": 20.29
+ }
+}
