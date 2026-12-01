@@ -20,6 +20,7 @@ import os
 import re
 import secrets
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -34,7 +35,7 @@ sys.path.insert(0, HERE)
 import build_data as bd          # noqa: E402  (also puts the project root on sys.path)
 import analyze                   # noqa: E402
 
-STORE = os.path.join(bd.ROOT, "recordings")
+STORE = os.environ.get("BACKBENCH_STORE") or os.path.join(bd.ROOT, "recordings")
 KINDS = ("noise", "speech", "clap")
 AUDIO_EXT = {"m4a", "mp4", "aac", "wav", "mp3", "caf", "ogg", "opus", "webm", "flac", "3gp", "amr", "mov"}
 MAX_UPLOAD = 60 * 1024 * 1024
@@ -160,6 +161,48 @@ def room_payload(rid):
     return room
 
 
+# ---------------------------------------------------------------- persistence (optional)
+# Free hosts wipe the disk on restart. With BACKBENCH_HF_REPO (a private Hugging Face dataset, e.g.
+# user/backbench-recordings) and HF_TOKEN (write access) set, recordings/ is mirrored there:
+# restored on start-up, pushed a couple of seconds after every change.
+HF_REPO = os.environ.get("BACKBENCH_HF_REPO", "")
+HF_TOKEN = os.environ.get("HF_TOKEN", "")
+_dirty = threading.Event()
+_sync_lock = threading.Lock()
+
+
+def persist_on():
+    return bool(HF_REPO and HF_TOKEN)
+
+
+def restore():
+    from huggingface_hub import snapshot_download
+    snapshot_download(repo_id=HF_REPO, repo_type="dataset", local_dir=STORE, token=HF_TOKEN)
+    print(f"restored rooms from {HF_REPO}", flush=True)
+
+
+def push():
+    from huggingface_hub import HfApi
+    with _sync_lock:
+        HfApi(token=HF_TOKEN).upload_folder(
+            repo_id=HF_REPO, repo_type="dataset", folder_path=STORE, commit_message="Sync rooms",
+            delete_patterns=["*/*"],  # mirror: room files removed locally are removed remotely
+            ignore_patterns=[".cache/**", "*/.upload_*", "*.tmp"])
+
+
+def syncer():
+    while True:
+        _dirty.wait()
+        time.sleep(2)  # batch the burst of writes one upload makes
+        _dirty.clear()
+        try:
+            push()
+        except Exception:
+            traceback.print_exc()
+            _dirty.set()
+            time.sleep(15)
+
+
 def all_rooms():
     if not os.path.isdir(STORE):
         return []
@@ -230,7 +273,7 @@ class Handler(SimpleHTTPRequestHandler):
         if p[:2] == ["api", "rooms"] and len(p) == 2:
             return self.send_json(all_rooms())
         if p[:2] == ["api", "health"]:
-            return self.send_json({"ok": True})
+            return self.send_json({"ok": True, "persist": persist_on()})
         if len(p) == 3 and p[0] == "rec" and RID.match(p[1]) and re.match(r"^[A-Z]{1,2}[0-9]{1,2}\.m4a$", p[2]):
             path = os.path.join(room_dir(p[1]), "play", p[2])
             if not os.path.exists(path):
@@ -252,9 +295,26 @@ class Handler(SimpleHTTPRequestHandler):
             return False
         return True
 
+    def changed(self, fn):
+        try:
+            fn()
+        finally:
+            if persist_on():
+                _dirty.set()
+
     def do_POST(self):
-        if not self.authorized():
-            return
+        if self.authorized():
+            self.changed(self._post)
+
+    def do_PUT(self):
+        if self.authorized():
+            self.changed(self._put)
+
+    def do_DELETE(self):
+        if self.authorized():
+            self.changed(self._delete)
+
+    def _post(self):
         p = self.parts()
         try:
             if p == ["api", "rooms"]:
@@ -272,9 +332,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.fail("server error", 500)
         self.fail("not found", 404)
 
-    def do_PUT(self):
-        if not self.authorized():
-            return
+    def _put(self):
         p = self.parts()
         if len(p) == 6 and p[:2] == ["api", "rooms"] and p[3] == "seats" and p[5] in KINDS:
             try:
@@ -284,9 +342,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.fail("server error", 500)
         self.fail("not found", 404)
 
-    def do_DELETE(self):
-        if not self.authorized():
-            return
+    def _delete(self):
         p = self.parts()
         if len(p) == 3 and p[:2] == ["api", "rooms"] and RID.match(p[2]):
             if os.path.isdir(room_dir(p[2])):
@@ -472,6 +528,21 @@ def main():
     ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8001)))
     a = ap.parse_args()
     os.makedirs(STORE, exist_ok=True)
+    if persist_on():
+        try:
+            restore()
+        except Exception:
+            traceback.print_exc()  # start anyway; a fresh repo has nothing to restore
+        threading.Thread(target=syncer, daemon=True).start()
+
+        def flush(*_):  # host is stopping (redeploy, sleep): push pending changes first
+            if _dirty.is_set():
+                try:
+                    push()
+                except Exception:
+                    traceback.print_exc()
+            sys.exit(0)
+        signal.signal(signal.SIGTERM, flush)
     srv = ThreadingHTTPServer(("0.0.0.0", a.port), Handler)
     print(f"Backbench on http://{lan_ip()}:{a.port}  (and http://localhost:{a.port})", flush=True)
     try:

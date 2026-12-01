@@ -8,3 +8,8 @@ services:
     envVars:
       - key: BACKBENCH_KEY
         sync: false
+      # keep measured rooms across restarts: mirrored to this private Hugging Face dataset
+      - key: BACKBENCH_HF_REPO
+        value: volage05/backbench-recordings
+      - key: HF_TOKEN
+        sync: false

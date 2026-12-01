@@ -46,8 +46,10 @@ same `analyze.py` code on every upload. Opening `app/index.html` directly works 
 
 **Deploy (Render, free):** render.com → New → Blueprint → pick this repo. `render.yaml` and the
 `Dockerfile` do the rest; enter a passcode for `BACKBENCH_KEY` when asked (anyone can view, only
-people with the passcode can upload or delete). The free instance sleeps after 15 min idle and
-forgets uploaded rooms when it restarts, so download each room's CSV after measuring.
+people with the passcode can upload or delete). The free instance sleeps after 15 min idle (first visit
+then takes ~1 min). Its disk is wiped on restart, so measured rooms are mirrored to a private
+Hugging Face dataset (`BACKBENCH_HF_REPO`, needs `HF_TOKEN` with write access to it): restored on
+start-up and pushed a few seconds after every change.
 
 The AIR Lecture Room audio is derived from the Aachen Impulse Response database (© RWTH Aachen
 University, MIT licence; Jeub, Schäfer, Vary, DSP 2009).
