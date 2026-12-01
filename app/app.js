@@ -180,7 +180,7 @@ function renderPlayer() {
       <div class="meta"><div class="t1">Seat ${s.seat} · ${place(s, room)}</div><div class="t2">${esc(rname(room))} · ${s.dist} m</div></div>
       <div class="times"><span id="te">0:00</span><br><span id="tr">−0:00</span></div>
       <div class="bar"><i id="pb"></i></div></button>`
-      : `<div class="capsule empty">${I.mark}</div>`}
+      : `<div class="capsule empty">${I.mark.replace(/bm/g, "bmp")}</div>`}
     <div class="vol">${I.vol}<input type="range" id="vol" min="0" max="1" step=".01" value="${audio.volume}" aria-label="Volume" style="--v:${audio.volume * 100}%"></div>`;
 }
 function tick() {
